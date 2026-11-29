@@ -10,7 +10,7 @@
 
 맥은 먼저 install/mac.sh, 윈도우는 install/windows.ps1이 파이썬·ffmpeg 같은 기본 도구를 준비한 뒤 이 파일을 실행한다.
 """
-import datetime, hashlib, io, json, os, platform, re, shutil, subprocess, sys, sysconfig, tarfile, tempfile, urllib.request, zipfile
+import datetime, filecmp, hashlib, io,json, os, platform, re, shutil, subprocess, sys, sysconfig, tarfile, tempfile, urllib.request, zipfile
 
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SANDBOX = os.environ.get('CAPCUT_KIT_SANDBOX')  # 강사 시험용: 가짜 홈 폴더에 설치(명령 경로·캡컷은 건드리지 않음)
@@ -27,6 +27,7 @@ STATE_DIR = os.path.join(HOME, '.claude-capcut-kit')
 STATE = os.path.join(STATE_DIR, 'state.json')
 WIN, MAC = platform.system() == 'Windows', platform.system() == 'Darwin'
 ARM = platform.machine().lower() in ('arm64', 'aarch64')
+NO_AE = MAC and not ARM  # 인텔 맥: Auto-Editor를 설치하지 않는다
 A = sys.argv[1:]
 CHECK, YES, UNINSTALL, TEST = '--check' in A, '--yes' in A, '--uninstall' in A, '--test' in A
 VERSION = open(os.path.join(KIT, 'VERSION'), encoding='utf-8').read().strip() if os.path.exists(os.path.join(KIT, 'VERSION')) else 'dev'
@@ -114,6 +115,41 @@ def mark(key, value=True):
     ST['installed'][key] = value; save_state(ST)
 
 
+def same_as_kit(name):
+    """설치된 스킬의 SKILL.md가 키트에 든 것과 같은가(줄바꿈 차이는 무시)."""
+    a = os.path.join(CLAUDE, 'skills', name, 'SKILL.md')
+    b = os.path.join(KIT, 'kit', 'skills', name, 'SKILL.md')
+    if not (os.path.exists(a) and os.path.exists(b)):
+        return False
+    read = lambda p: open(p, 'rb').read().replace(b'\r\n', b'\n')
+    return read(a) == read(b)
+
+
+def fix_old_skill_record():
+    """1.0.0 첫 공개판은 건드리지 않은 같은 이름 스킬도 설치 목록에 올렸다(제거하면 내 스킬이 지워짐).
+    skill_versions가 없는 옛 기록은 내용이 키트 것과 같은 스킬만 키트가 설치한 것으로 인정한다."""
+    inst = ST['installed']
+    if 'skills' not in inst or 'skill_versions' in inst:
+        return
+    ours = [n for n in inst['skills'] if same_as_kit(n)]
+    for n in inst['skills']:
+        p = os.path.join(CLAUDE, 'skills', n)
+        if n not in ours and os.path.exists(p):
+            say(f'   ⚠ 옛 설치 기록 정리: 키트 것과 내용이 달라 내 스킬로 보고 남겨 둠: {p}')
+    inst['skills'] = ours
+    inst['skill_versions'] = {n: ST.get('version') for n in ours}  # 파일에는 다음 저장 때 반영(점검 모드는 저장 안 함)
+
+
+fix_old_skill_record()
+
+
+def cutedit_is_ours():
+    """cut-edit 스킬이 키트 것인가. 점검 때는 설치한 뒤 키트 것이 되는지를 본다."""
+    if 'cut-edit' in ST['installed'].get('skills', []):
+        return True
+    return CHECK and ('--replace-skills' in A or not os.path.exists(os.path.join(CLAUDE, 'skills', 'cut-edit')))
+
+
 def which(cmd):
     return shutil.which(cmd) or (os.path.exists(os.path.join(BIN, cmd + ('.exe' if WIN else ''))) and os.path.join(BIN, cmd + ('.exe' if WIN else '')))
 
@@ -166,28 +202,43 @@ def node():
     report('Node.js', True, f'{v} → ~/.local/node')
 
 
-# ── 3. 파이썬 도구 (auto-editor·yt-dlp·pillow) — 내 계정에만
+# ── 3. 파이썬 도구 (auto-editor·yt-dlp·pillow) — 내 계정에만. 하나가 실패해도 나머지는 설치한다
+def pip_version(name):
+    r = subprocess.run([sys.executable, '-m', 'pip', 'show', name], capture_output=True, text=True)
+    have = re.search(r'^Version: (.+)$', r.stdout, re.M)
+    return have.group(1).strip() if have else None
+
+
 def pip_tools():
-    missing = []
+    names, missing = [], []
     for spec in PIP:
         name = re.split(r'[=<>]', spec)[0]
-        r = subprocess.run([sys.executable, '-m', 'pip', 'show', name], capture_output=True, text=True)
+        have = pip_version(name)
+        if name == 'auto-editor' and NO_AE:  # 고정 버전에 인텔 맥용 파일이 없다
+            report('Auto-Editor', True if have else None, have or '인텔 맥용 설치 파일이 없어 건너뜀')
+            continue
+        names.append({'auto-editor': 'Auto-Editor', 'pillow': 'Pillow'}.get(name, name))
         want = spec.split('==')[1] if '==' in spec else None
-        have = re.search(r'^Version: (.+)$', r.stdout, re.M)
-        if not have or (want and have.group(1).strip() != want):
-            missing.append(spec)
+        if not have or (want and have != want):
+            missing.append((name, spec, have is None))
+    label = '·'.join(names)
     if not missing:
-        return report('Auto-Editor·yt-dlp·Pillow', True)
+        return report(label, True)
     if CHECK:
-        return report('Auto-Editor·yt-dlp·Pillow', False, '설치 예정: ' + ', '.join(missing))
-    cmd = [sys.executable, '-m', 'pip', 'install', '--user', '--upgrade', *missing]
-    r = subprocess.run(cmd, capture_output=True, text=True)
-    if r.returncode and 'externally-managed' in (r.stderr + r.stdout):
-        r = subprocess.run(cmd + ['--break-system-packages'], capture_output=True, text=True)
-    if r.returncode:
-        return report('Auto-Editor·yt-dlp·Pillow', False, '설치 실패: ' + (r.stderr or r.stdout)[-300:])
-    mark('pip', [re.split(r'[=<>]', s)[0] for s in PIP])
-    report('Auto-Editor·yt-dlp·Pillow', True, '→ ' + user_scripts())
+        return report(label, False, '설치 예정: ' + ', '.join(spec for _, spec, _ in missing))
+    failed = []
+    for name, spec, new in missing:
+        cmd = [sys.executable, '-m', 'pip', 'install', '--user', '--upgrade', spec]
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        if r.returncode and 'externally-managed' in (r.stderr + r.stdout):
+            r = subprocess.run(cmd + ['--break-system-packages'], capture_output=True, text=True)
+        if r.returncode:
+            failed.append(f'{spec}: {(r.stderr or r.stdout).strip()[-200:]}')
+        elif new:  # 원래 없던 것만 적는다(제거할 때 내가 쓰던 것은 지우지 않음)
+            mark('pip', sorted(set(ST['installed'].get('pip', []) + [name])))
+    if failed:
+        return report(label, False, '설치 실패 — ' + ' / '.join(failed))
+    report(label, True, '→ ' + user_scripts())
 
 
 # ── 4. Whisper 받아쓰기 (whisper.cpp + 한국어 잘 되는 large-v3-turbo 모델)
@@ -291,22 +342,30 @@ def path_entries():
 
 # ── 7. 키트 스킬 4개 (업데이트 때 내 학습기록·기준 숫자는 남김)
 def kit_skills():
-    todo = [n for n in KIT_SKILLS if not os.path.exists(os.path.join(CLAUDE, 'skills', n, 'SKILL.md'))
-            or ST.get('version') != VERSION]
+    inst = ST['installed']
+    owned = set(inst.get('skills', []))  # 키트가 설치한 스킬
+    vers = dict(inst.get('skill_versions', {}))  # 스킬마다 마지막으로 복사를 끝낸 키트 버전
+    path = lambda n: os.path.join(CLAUDE, 'skills', n)
+    todo = [n for n in KIT_SKILLS if n not in owned or vers.get(n) != VERSION
+            or not os.path.exists(os.path.join(path(n), 'SKILL.md'))]
     if not todo:
         return report('키트 스킬 4개', True, ', '.join(KIT_SKILLS))
+    foreign = [n for n in todo if n not in owned and os.path.exists(path(n))]  # 키트가 깔지 않은 같은 이름 스킬
+    skipped = [] if '--replace-skills' in A else foreign
+    todo = [n for n in todo if n not in skipped]
+    for n in skipped:
+        say(f'   ⚠ 같은 이름의 스킬이 이미 있어 건드리지 않음: {path(n)} (바꾸려면 --replace-skills, 기존 것은 백업 폴더로 옮김)')
     if CHECK:
-        return report('키트 스킬 4개', False, '설치/업데이트 예정: ' + ', '.join(todo))
+        note = (['설치/업데이트 예정: ' + ', '.join(todo)] if todo else []) + ([f'건너뜀: {", ".join(skipped)}'] if skipped else [])
+        return report('키트 스킬 4개', False, ' / '.join(note))
     stamp = datetime.datetime.now().strftime('%Y%m%d_%H%M%S')
-    skipped = []
     for n in todo:
-        src, dst = os.path.join(KIT, 'kit', 'skills', n), os.path.join(CLAUDE, 'skills', n)
-        if os.path.exists(dst) and n not in ST['installed'].get('skills', []):  # 키트가 깔지 않은 같은 이름 스킬
-            if '--replace-skills' not in A:
-                say(f'   ⚠ 같은 이름의 스킬이 이미 있어 건드리지 않음: {dst} (바꾸려면 --replace-skills, 기존 것은 백업 폴더로 옮김)')
-                skipped.append(n); continue
+        src, dst = os.path.join(KIT, 'kit', 'skills', n), path(n)
+        if n in foreign:
             bk = os.path.join(CLAUDE, 'skills-backup', f'{n}_{stamp}'); os.makedirs(os.path.dirname(bk), exist_ok=True)
             shutil.move(dst, bk); say(f'   같은 이름 스킬을 옮겨 둠: {bk}')
+        owned.add(n); inst['skill_versions'] = vers; mark('skills', sorted(owned))  # 복사가 끊겨도 다음 실행에서 이어 설치
+        old, saved = os.path.join(CLAUDE, 'skills-backup', f'{n}_update_{stamp}'), []  # 덮어쓰기 전 내용(내가 고친 것 포함)
         for root, _, files in os.walk(src):
             rel = os.path.relpath(root, src)
             top = rel.split(os.sep)[0]
@@ -314,8 +373,17 @@ def kit_skills():
                 d = os.path.join(dst, rel, fn)
                 if top in KEEP_ON_UPDATE and os.path.exists(d):
                     continue
-                os.makedirs(os.path.dirname(d), exist_ok=True); shutil.copy2(os.path.join(root, fn), d)
-    mark('skills', sorted(set(ST['installed'].get('skills', []) + [n for n in KIT_SKILLS if n not in skipped])))
+                s = os.path.join(root, fn)
+                if os.path.isfile(d) and not filecmp.cmp(s, d, shallow=False):
+                    r = os.path.relpath(d, dst)
+                    b = os.path.join(old, r); os.makedirs(os.path.dirname(b), exist_ok=True)
+                    shutil.copy2(d, b); saved.append(r)
+                os.makedirs(os.path.dirname(d), exist_ok=True); shutil.copy2(s, d)
+        if saved:
+            say(f'   {n}: 바뀌는 파일 {len(saved)}개를 덮어쓰기 전에 백업: {old}')
+            for r in sorted(saved):
+                say('     -', r)
+        vers[n] = VERSION; mark('skill_versions', vers)
     report('키트 스킬 4개', not skipped, '→ ~/.claude/skills' + (f' (건너뜀: {", ".join(skipped)})' if skipped else ''))
 
 
@@ -380,10 +448,20 @@ def remotion():
 
 
 # ── 10. 백업용 git (스킬·리모션 각각 내 컴퓨터 안 저장소)
+def exclude_rebuildable(repo):
+    """다시 만들 수 있는 큰 파일(node_modules 등)은 백업에서 뺀다. 내 .gitignore는 건드리지 않고 .git/info/exclude에 적는다."""
+    rules = open(os.path.join(KIT, 'kit', 'remotion-template', '.gitignore'), encoding='utf-8').read()
+    p = os.path.join(repo, '.git', 'info', 'exclude')
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p, 'a', encoding='utf-8') as f:
+        f.write('\n' + rules)
+
+
 def git_repos():
     if not shutil.which('git'):
         return report('백업(git)', False, 'git 없음 — 기본 도구 준비 스크립트를 먼저 실행')
-    todo = [p for p in (os.path.join(CLAUDE, 'skills', 'cut-edit'), RC) if os.path.exists(p) and not os.path.exists(os.path.join(p, '.git'))]
+    repos = ([os.path.join(CLAUDE, 'skills', 'cut-edit')] if cutedit_is_ours() else []) + [RC]  # 내 스킬에는 손대지 않는다
+    todo = [p for p in repos if os.path.exists(p) and not os.path.exists(os.path.join(p, '.git'))]
     if not todo:
         return report('백업(git)', True)
     if CHECK:
@@ -391,6 +469,8 @@ def git_repos():
     ident = ['-c', 'user.name=cut-edit 로컬 백업', '-c', 'user.email=backup@localhost', '-c', 'core.autocrlf=false']
     for p in todo:
         subprocess.run(['git', 'init', '-q'], cwd=p, check=True)
+        if p == RC:
+            exclude_rebuildable(p)
         subprocess.run(['git', *ident, 'add', '-A'], cwd=p, check=True)
         subprocess.run(['git', *ident, 'commit', '-q', '-m', f'강의 키트 {VERSION} 설치'], cwd=p, check=True)
     report('백업(git)', True)
@@ -406,27 +486,39 @@ def claude_settings():
     except Exception:
         return report('클로드 설정', False, 'settings.json을 읽을 수 없어 건드리지 않음(직접 확인 필요)')
     fw = lambda p: p.replace(os.sep, '/')  # 훅은 bash로 실행되므로 슬래시 경로
-    hook_cmd = f'PYTHONIOENCODING=utf-8 "{fw(sys.executable)}" -X utf8 "{fw(os.path.join(CLAUDE, "skills", "cut-edit", "scripts", "hook_release_gate.py"))}"'
+    script = os.path.join(CLAUDE, 'skills', 'cut-edit', 'scripts', 'hook_release_gate.py')
+    # 스크립트가 없으면 아무 일도 하지 않는다(없는 파일을 실행하면 종료 코드 2가 되어 클로드가 멈추지 못함)
+    hook_cmd = f'if [ -f "{fw(script)}" ]; then PYTHONIOENCODING=utf-8 "{fw(sys.executable)}" -X utf8 "{fw(script)}"; fi'
     stops = st.get('hooks', {}).get('Stop', [])
-    has_hook = any('hook_release_gate.py' in h.get('command', '') for e in stops for h in e.get('hooks', []))
-    if MARK_A in text and has_hook:
-        return report('클로드 설정(한글 응답·출고 검사)', True)
+    cmds = [h.get('command', '') for e in stops for h in e.get('hooks', [])]
+    ours = cutedit_is_ours()
+    add = ours and (CHECK or os.path.exists(script)) and not any('hook_release_gate.py' in c for c in cmds)
+    broken = not os.path.exists(script) and not (CHECK and ours) and any(fw(script) in c for c in cmds)  # 전에 등록했는데 파일이 없는 훅
+    note = '' if ours else '출고 검사 훅은 등록하지 않음(cut-edit가 키트 것이 아님)'
+    if MARK_A in text and not add and not broken:
+        return report('클로드 설정(한글 응답·출고 검사)', True, note)
     if CHECK:
-        return report('클로드 설정(한글 응답·출고 검사)', False, '추가 예정')
+        return report('클로드 설정(한글 응답·출고 검사)', False, ' / '.join(x for x in ('추가·정리 예정', note) if x))
     if MARK_A not in text:
         os.makedirs(CLAUDE, exist_ok=True)
         with open(md, 'a', encoding='utf-8') as f:
             f.write(f'\n{MARK_A}\n## 언어\n- 사용자에게 보이는 모든 글(답변, 진행 상황, 작업 목록, 명령 설명)은 한글로만 쓴다. 코드·명령어·파일명만 예외.\n'
                     '## 영상 편집 (강의 키트)\n- "컷편집 해줘" → cut-edit, "최종 검수해줘" → final-check, "참고 영상 봐줘" → reference-video, "브랜드 세트 만들어줘" → brand-set 스킬.\n'
                     f'- 설치 점검·업데이트·제거: `python ~/claude-capcut-kit/install/setup.py --check | --yes | --uninstall`\n{MARK_B}\n')
-    if not has_hook:
-        if os.path.exists(sp):
+    if add or broken:
+        if os.path.exists(sp) and not os.path.exists(sp + '.before-capcut-kit'):
             shutil.copy2(sp, sp + '.before-capcut-kit')
-        st.setdefault('hooks', {}).setdefault('Stop', []).append(
-            {'hooks': [{'type': 'command', 'command': hook_cmd, 'timeout': 20, 'statusMessage': '캡컷 출고 검사 대기 확인'}]})
+        stops = st.setdefault('hooks', {}).setdefault('Stop', [])
+        if broken:
+            for e in stops:
+                e['hooks'] = [h for h in e.get('hooks', []) if fw(script) not in h.get('command', '')]
+            stops[:] = [e for e in stops if e['hooks']]
+            say('   파일이 없는 출고 검사 훅을 뺌')
+        if add:
+            stops.append({'hooks': [{'type': 'command', 'command': hook_cmd, 'timeout': 20, 'statusMessage': '캡컷 출고 검사 대기 확인'}]})
         json.dump(st, open(sp, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
     mark('claude_settings', True)
-    report('클로드 설정(한글 응답·출고 검사)', True)
+    report('클로드 설정(한글 응답·출고 검사)', True, note)
 
 
 # ── 12. 캡컷 확인
@@ -452,6 +544,8 @@ def smoke():
         r = subprocess.run([wc, '--help'], capture_output=True, text=True, env=env)
         report('시험: 받아쓰기 실행', r.returncode == 0, '' if r.returncode == 0 else (r.stderr or '')[-200:])
     ae = shutil.which('auto-editor', path=env['PATH'])
+    if NO_AE and not ae:
+        return report('시험: 무음 분석(Auto-Editor) 실행', None, '인텔 맥은 설치하지 않아 건너뜀')
     r = subprocess.run([ae or 'auto-editor', '--version'], capture_output=True, text=True, env=env) if ae else None
     report('시험: 무음 분석(Auto-Editor) 실행', bool(r and r.returncode == 0), (r.stdout.strip() if r else '찾을 수 없음'))
 
@@ -478,8 +572,9 @@ def uninstall():
         p = os.path.join(BIN, f)
         if inst.get('whisper_exe') and os.path.exists(p):
             os.remove(p)
-    if inst.get('pip'):
-        subprocess.run([sys.executable, '-m', 'pip', 'uninstall', '-y', *[p for p in inst['pip'] if p != 'pillow']])
+    pips = [p for p in inst.get('pip', []) if p != 'pillow']
+    if pips:
+        subprocess.run([sys.executable, '-m', 'pip', 'uninstall', '-y', *pips])
     md = os.path.join(CLAUDE, 'CLAUDE.md')
     if os.path.exists(md):
         s = open(md, encoding='utf-8').read()
