@@ -1,0 +1,11 @@
+assets/capcut_틀_win/Resources/audioAlg
+assets/capcut_틀_win/Resources/digitalHuman/audio
+assets/capcut_틀_win/Resources/digitalHuman/bsinfo
+assets/capcut_틀_win/Resources/digitalHuman/video
+assets/capcut_틀_win/Resources/restore_lut
+assets/capcut_틀_win/Resources/videoAlg
+assets/capcut_틀_win/adjust_mask
+assets/capcut_틀_win/matting
+assets/capcut_틀_win/qr_upload
+assets/capcut_틀_win/smart_crop
+assets/capcut_틀_win/subdraft

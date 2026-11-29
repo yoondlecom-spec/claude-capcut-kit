@@ -1,0 +1,8 @@
+{
+  "_설명": "브랜드 세트 값. 브랜드 세트 스킬이 src/brand.json으로 만들어 준다. logo는 public/ 아래 경로(투명 PNG 권장, 비우면 첫 글자 동그라미).",
+  "name": "내 채널",
+  "slogan": "한 줄 소개를 적어 주세요",
+  "logo": "",
+  "font": "noto",
+  "colors": {"bg": "#F1E7D3", "ink": "#1E2A22", "accent": "#D9682B"}
+}

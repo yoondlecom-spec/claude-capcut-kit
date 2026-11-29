@@ -1,0 +1,11 @@
+{
+  "_설명": "브랜드 세트 기본판의 시각(프레임, 30fps). BrandStarter.jsx와 audio/brand_sfx.py가 같이 읽는다. 바꾸면 둘 다 다시 렌더.",
+  "intro": {"len": 150, "logo": 22, "name": 44, "step": 5, "slogan": 96},
+  "nametag": {"len": 150},
+  "bug": {"len": 300},
+  "chapter": {"len": 90, "num": 18, "title": 30},
+  "stinger": {"len": 30, "inStart": 4, "full": 14, "outStart": 17, "cover": 15},
+  "ending": {"len": 360, "logo": 14, "head": 26, "press": 70, "slots": 40},
+  "sh_intro": {"len": 60, "logo": 12, "name": 26, "step": 4},
+  "sh_outro": {"len": 120, "logo": 10, "head": 24, "press": 72}
+}

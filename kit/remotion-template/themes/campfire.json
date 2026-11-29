@@ -1,0 +1,14 @@
+{
+  "_설명": "잔잔·따뜻한 캠핑 감성: 명조, 주황 강조, 느리고 부드러운 등장(튕김 없음)",
+  "font": "serif",
+  "accent": "#FF8A3D",
+  "ink": "#FFF3E6",
+  "onAccent": "#2A1608",
+  "panelBase": "rgb(34,20,12)",
+  "panelAlpha": 84,
+  "bad": "#FF5E4D",
+  "radius": 30,
+  "shadow": "0 24px 60px rgba(20,8,0,0.45)",
+  "motion": {"damping": 200, "slide": 90, "enterFrames": 26, "exitFrames": 18},
+  "stagger": {"damping": 200, "stiffness": 100}
+}

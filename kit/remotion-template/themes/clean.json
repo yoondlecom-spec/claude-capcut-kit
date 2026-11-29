@@ -1,0 +1,14 @@
+{
+  "_설명": "밝고 깔끔한 리뷰·정보형: 흰 패널, 파란 강조, 짧고 단정한 등장",
+  "font": "noto",
+  "accent": "#0A84FF",
+  "ink": "#14181F",
+  "onAccent": "white",
+  "panelBase": "rgb(255,255,255)",
+  "panelAlpha": 93,
+  "bad": "#E5483B",
+  "radius": 10,
+  "shadow": "0 6px 24px rgba(0,0,0,0.18)",
+  "motion": {"damping": 200, "slide": 24, "enterFrames": 14, "exitFrames": 10},
+  "stagger": {"damping": 200, "stiffness": 140}
+}

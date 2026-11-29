@@ -1,0 +1,14 @@
+{
+  "_설명": "역동적·빠른 템포(쇼츠·액션·하이라이트): 분홍 강조, 크게 날아와 통통 튀며 멈춤, 빠른 퇴장",
+  "font": "noto",
+  "accent": "#FF4D8D",
+  "ink": "white",
+  "onAccent": "white",
+  "panelBase": "rgb(10,10,16)",
+  "panelAlpha": 88,
+  "bad": "#FFB020",
+  "radius": 16,
+  "shadow": "0 20px 50px rgba(0,0,0,0.5)",
+  "motion": {"damping": 12, "slide": 160, "enterFrames": 16, "exitFrames": 8},
+  "stagger": {"damping": 9, "stiffness": 220}
+}

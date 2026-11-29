@@ -1,0 +1,144 @@
+{
+  "thickness": {
+    "eyebrow": "예시 브랜드 공법",
+    "title": "티타늄층 두께",
+    "rows": [
+      {
+        "label": "일반 티타늄 컵",
+        "value": 0.6,
+        "unit": "mm",
+        "accent": false
+      },
+      {
+        "label": "예시 브랜드",
+        "value": 0.2,
+        "unit": "mm",
+        "accent": true
+      }
+    ],
+    "footnote": "얇은 티타늄 + 알루미늄 + 스테인리스 3중 구조"
+  },
+  "lineup": {
+    "eyebrow": "예시 브랜드 티타늄 머그컵",
+    "title": "3종 구성",
+    "cups": [
+      {
+        "name": "더블월",
+        "detail": "약 350ml\n손잡이 없음",
+        "scale": 0.62,
+        "handle": false,
+        "lid": false,
+        "double": true
+      },
+      {
+        "name": "중간 사이즈",
+        "detail": "뚜껑 · 손잡이\n포함",
+        "scale": 0.8,
+        "handle": true,
+        "lid": true,
+        "double": false
+      },
+      {
+        "name": "가장 큰 컵",
+        "detail": "750ml\n가장 큰 사이즈",
+        "scale": 1.0,
+        "handle": true,
+        "lid": true,
+        "double": false
+      }
+    ]
+  },
+  "weight": {
+    "eyebrow": "450ml급 무게",
+    "title": "손으로 들어 본 무게",
+    "rows": [
+      {
+        "label": "스노우피크 450",
+        "value": 100,
+        "display": "기준",
+        "accent": false
+      },
+      {
+        "label": "예시 브랜드 중간 사이즈",
+        "value": 140,
+        "display": "약 +40%",
+        "accent": true
+      }
+    ],
+    "footnote": "3중 구조라 조금 묵직하지만 무겁다는 느낌은 아님",
+    "side": "right"
+  },
+  "price": {
+    "eyebrow": "가격",
+    "title": "절반 이하 가격",
+    "rows": [
+      {
+        "label": "스노우피크 티타늄 세트",
+        "value": 30,
+        "display": "30만 원+",
+        "accent": false
+      },
+      {
+        "label": "예시 브랜드 3종 모두",
+        "value": 10,
+        "display": "10만 원 미만",
+        "accent": true
+      }
+    ],
+    "footnote": "중간 사이즈 약 2만 5~6천 원 · 사이즈별 약 2천 원 차이"
+  },
+  "magnet": {
+    "eyebrow": "자석",
+    "title": "티타늄 컵인데 자석에 붙는다",
+    "items": [
+      {
+        "kind": "no",
+        "label": "일반 티타늄 컵",
+        "detail": "자석에 붙지 않음"
+      },
+      {
+        "kind": "ok",
+        "label": "예시 브랜드",
+        "detail": "스테인리스층 덕분에 자석에 붙음"
+      },
+      {
+        "kind": "tip",
+        "label": "활용",
+        "detail": "설거지 후 자석 띠에 툭 붙여 말리기"
+      }
+    ],
+    "side": "right"
+  },
+  "doublewall": {
+    "eyebrow": "예시 브랜드 더블월",
+    "title": "장점과 주의점",
+    "items": [
+      {
+        "kind": "ok",
+        "label": "결로 없음",
+        "detail": "차가운 음료에도 겉면이 젖지 않음"
+      },
+      {
+        "kind": "ok",
+        "label": "손이 안 뜨거움",
+        "detail": "뜨거운 음료도 미지근하게 잡힘"
+      },
+      {
+        "kind": "ok",
+        "label": "보온 유지"
+      },
+      {
+        "kind": "no",
+        "label": "직화 금지",
+        "detail": "불에 올리면 터질 수 있음"
+      }
+    ]
+  },
+  "stacking": {
+    "eyebrow": "스태킹 호환",
+    "title": "스노우피크 쿠커에 예시 브랜드 750",
+    "outer": "스노우피크 쿠커",
+    "inner": "예시 브랜드 750",
+    "result": "높이까지 딱 맞음"
+  }
+}
