@@ -9,7 +9,7 @@
 | 단계 | 도구 | 쓰는 법 | 등급 |
 |---|---|---|---|
 | 분석 | **Whisper** | 받아쓰기·자막 시각의 기준(윈도우 엔비디아 = CUDA, 애플 실리콘 = Metal) | 🟡 |
-| 분석 | **Auto-Editor** | 소리 크기로 무음 후보만 뽑는다: `auto-editor 원본.mp4 --export v3 -o 분석.v3 --edit audio:threshold=0.04` → JSON의 `v` 구간(프레임 단위, 남길 곳). `plan_cuts.py` 무음 판단의 **교차 확인용**. 캡컷 파일은 만들지 못하고, 원본을 바꾸지 않는다. 말 중간 컷 금지 규칙은 그대로 | 🟢 |
+| 분석 | **Auto-Editor** | 소리 크기로 무음 후보만 뽑는다: `auto-editor 원본.mp4 --export v3 -o 분석.v3 --edit audio:threshold=0.04` → JSON의 `v` 구간(프레임 단위, 남길 곳). `plan_cuts.py` 무음 판단의 **교차 확인용**. 캡컷 파일은 만들지 못하고, 원본을 바꾸지 않는다. 말 중간 컷 금지 규칙은 그대로. 인텔 맥에는 설치하지 않는다 — 없으면 이 교차 확인은 건너뛴다 | 🟢 |
 | 분석 | **yt-dlp** | 내가 올린 영상·참고 영상 받기(본인 영상·허락받은 영상만). `work_dir/참고/`에 저장 | 🟢 |
 | 초안 | **Video2X**(윈도우만) | 1080p 미만 클립 화질 올리기 `video2x -i 입력 -o 출력 -p realesrgan -s 2`, 슬로모션용 프레임 채우기 `-p rife -m 2`. **원본은 두고 새 파일**, 필요한 짧은 클립만(느림, 그래픽카드 필요). 쓴 클립은 `촬영본표.json`에 "화질 올림" 표시. 맥은 공식판이 없어 쓰지 않는다 | 🟡 |
 | 그래픽 | **Remotion Skills** `skill-library/remotion/` | 카드·브랜드 세트·자막 코드를 짤 때 `remotion-best-practices` → 필요한 하위 스킬(`remotion-markup`, `remotion-captions`, `remotion-render`)을 읽고 따른다 | 🟢 |
